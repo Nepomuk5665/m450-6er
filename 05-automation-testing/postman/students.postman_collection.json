@@ -1,0 +1,143 @@
+{
+  "info": {
+    "name": "M450 Students API",
+    "description": "Automatisierte Tests der REST Schnittstelle /students. Ausführen mit: npx newman run students.postman_collection.json",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8081" },
+    { "key": "studentName", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Alle Studenten laden",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Antwort ist JSON', () => pm.response.to.be.json);",
+              "const students = pm.response.json();",
+              "pm.test('Mindestens die 5 Startdaten', () => pm.expect(students.length).to.be.at.least(5));",
+              "pm.test('Jonas ist dabei', () => {",
+              "  const jonas = students.find(s => s.name === 'Jonas');",
+              "  pm.expect(jonas).to.not.be.undefined;",
+              "  pm.expect(jonas.email).to.eql('jonas@tbz.ch');",
+              "});",
+              "pm.test('Jeder Student hat id, name und email', () => {",
+              "  students.forEach(s => pm.expect(s).to.have.all.keys('id', 'name', 'email'));",
+              "});",
+              "pm.test('Antwortzeit unter 500ms', () => pm.expect(pm.response.responseTime).to.be.below(500));",
+              "pm.collectionVariables.set('countBefore', students.length);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/students"
+      }
+    },
+    {
+      "name": "Neuen Studenten erstellen",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Zufälliger Name, damit der Test mehrmals laufen kann",
+              "pm.collectionVariables.set('studentName', 'Postman-' + Date.now());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"{{studentName}}\",\n  \"email\": \"postman@tbz.ch\"\n}"
+        },
+        "url": "{{baseUrl}}/students"
+      }
+    },
+    {
+      "name": "Neuer Student ist in der Liste",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const students = pm.response.json();",
+              "const name = pm.collectionVariables.get('studentName');",
+              "pm.test('Ein Student mehr als vorher', () => {",
+              "  pm.expect(students.length).to.eql(Number(pm.collectionVariables.get('countBefore')) + 1);",
+              "});",
+              "pm.test('Neuer Student mit ID gefunden', () => {",
+              "  const s = students.find(x => x.name === name);",
+              "  pm.expect(s).to.not.be.undefined;",
+              "  pm.expect(s.email).to.eql('postman@tbz.ch');",
+              "  pm.expect(s.id).to.be.above(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/students"
+      }
+    },
+    {
+      "name": "Kaputtes JSON gibt 400",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{ kaputt" },
+        "url": "{{baseUrl}}/students"
+      }
+    },
+    {
+      "name": "DELETE ist nicht erlaubt",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 405', () => pm.response.to.have.status(405));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/students"
+      }
+    }
+  ]
+}
