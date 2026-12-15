@@ -1,0 +1,118 @@
+# CI/CD Pipeline für das Recipe Planner Backend (Block 07)
+# Stages wie in der Theorie: build -> test -> deploy
+name: Recipe Planner CI
+
+on:
+  push:            # jeder Push startet die Pipeline
+  pull_request:
+  workflow_dispatch: # von Hand starten im Tab "Actions"
+
+defaults:
+  run:
+    working-directory: 07-ci-cd-deployment/recipe-planner-backend
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Kompilieren
+        run: mvn -B compile
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write   # für den Test Report im Tab "Checks"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Unit Tests und Reports
+        run: mvn -B verify
+      - name: Test Report in der Zusammenfassung
+        if: always()
+        uses: mikepenz/action-junit-report@v6
+        with:
+          report_paths: 07-ci-cd-deployment/recipe-planner-backend/target/surefire-reports/TEST-*.xml
+          detailed_summary: true
+          include_passed: true
+      - name: Coverage in der Zusammenfassung
+        if: always()
+        run: |
+          awk -F, 'NR>1 {m+=$8; c+=$9} END {printf "### Coverage (JaCoCo)\nZeilen: %.1f%% (%d von %d)\n", 100*c/(m+c), c, m+c}' \
+            target/site/jacoco/jacoco.csv >> "$GITHUB_STEP_SUMMARY"
+      - name: Reports als Website zusammenstellen
+        if: always()
+        run: |
+          mkdir -p reports
+          cp target/reports/surefire.html reports/ || true
+          cp -r target/site/jacoco reports/ || true
+          cat > reports/index.html <<EOF
+          <!doctype html><meta charset="utf-8"><title>Recipe Planner Reports</title>
+          <h1>Recipe Planner Reports</h1>
+          <p>Commit ${GITHUB_SHA::7}, Pipeline Run #${GITHUB_RUN_NUMBER}</p>
+          <ul><li><a href="surefire.html">Test Report (Surefire)</a></li>
+          <li><a href="jacoco/index.html">Coverage Report (JaCoCo)</a></li></ul>
+          EOF
+      - name: Reports pro Pipeline-Durchlauf speichern
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports
+          path: 07-ci-cd-deployment/recipe-planner-backend/reports
+
+  deploy-test-environment:
+    # Testumgebung mit Docker Compose starten und prüfen, ob Backend und Frontend laufen
+    needs: test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 07-ci-cd-deployment
+    steps:
+      - uses: actions/checkout@v7
+      - name: Umgebung starten
+        run: docker compose up -d --build
+      - name: Smoke Test
+        run: |
+          for i in $(seq 1 60); do curl -sf http://localhost:8080/api/recipes > /dev/null && break; sleep 2; done
+          curl -sf http://localhost:8080/api/recipes | jq -e 'length >= 15'
+          curl -sf http://localhost:3000 | grep -q '<div id="root">'
+          curl -sf -H "Origin: http://localhost:3000" -D - -o /dev/null http://localhost:8080/api/recipes | grep -i "access-control-allow-origin: http://localhost:3000"
+      - name: Logs bei Fehler
+        if: failure()
+        run: docker compose logs
+      - name: Umgebung abbauen
+        if: always()
+        run: docker compose down
+
+  pages:
+    # Reports vom main Branch auf GitHub Pages veröffentlichen
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: reports
+          path: reports
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: reports
+      - id: deployment
+        uses: actions/deploy-pages@v5

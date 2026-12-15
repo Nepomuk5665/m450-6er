@@ -1,0 +1,18 @@
+# Testumgebung: Backend und Frontend mit einem Befehl starten
+#   docker compose up -d --build
+#   Frontend: http://localhost:3000   Backend: http://localhost:8080/api/recipes
+services:
+  backend:
+    build: ./recipe-planner-backend
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+  frontend:
+    build: ./recipe-planner-fronend
+    # Port 3000, weil das Backend CORS nur für localhost:3000 erlaubt
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
