@@ -21,9 +21,11 @@ import java.util.UUID;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
@@ -162,6 +164,43 @@ class RecipeControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"X\",\"ingredients\":[{\"name\":\"Y\",\"unit\":\"TASSE\",\"amount\":1}]}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("PUT /api/recipes/recipe/{id} speichert die Änderungen")
+    void updateRecipe() throws Exception {
+        when(service.updateRecipe(eq(id), any(Recipe.class))).thenReturn(lasagne);
+
+        mockMvc.perform(put("/api/recipes/recipe/{id}", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Lasagne\",\"ingredients\":[]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.name").value("Lasagne"));
+
+        verify(service).updateRecipe(eq(id), argThat(r -> r.getName().equals("Lasagne")));
+    }
+
+    @Test
+    @DisplayName("PUT mit unbekannter ID gibt 404")
+    void updateRecipeUnknown() throws Exception {
+        when(service.updateRecipe(any(), any())).thenReturn(null);
+
+        mockMvc.perform(put("/api/recipes/recipe/{id}", UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"X\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("PUT mit ungültiger UUID gibt 400")
+    void updateRecipeInvalidId() throws Exception {
+        mockMvc.perform(put("/api/recipes/recipe/keine-uuid")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"X\"}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(service);
     }
 
     @Test

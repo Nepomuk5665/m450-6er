@@ -30,6 +30,17 @@ public class RecipeService {
         return mapper.entityToDomain(repository.findById(recipeId).orElse(null));
     }
 
+    /**
+     * Überschreibt ein bestehendes Rezept. Gibt null zurück, wenn es die ID nicht gibt.
+     */
+    public Recipe updateRecipe(UUID recipeId, Recipe recipe) {
+        if (repository.findById(recipeId).isEmpty()) {
+            return null;
+        }
+        recipe.setId(recipeId); // die ID aus der URL gilt, nicht die aus dem Body
+        return mapper.entityToDomain(repository.save(mapper.domainToEntity(recipe)));
+    }
+
     public Recipe addRecipe(Recipe recipe) {
         var createdRecipe = repository.save(mapper.domainToEntity(recipe));
         return mapper.entityToDomain(createdRecipe);
