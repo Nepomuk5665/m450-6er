@@ -36,6 +36,12 @@ public class RecipeController {
         return new ResponseEntity<>(service.getRecipeById(recipeId), HttpStatus.OK);
     }
 
+    @PutMapping("/api/recipes/recipe/{recipeId}")
+    public ResponseEntity<Recipe> updateRecipe(@PathVariable UUID recipeId, @RequestBody Recipe recipe) {
+        Recipe updated = service.updateRecipe(recipeId, recipe);
+        return updated == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(updated);
+    }
+
     @PostMapping(value = "/api/recipes")
     public ResponseEntity<Recipe> addRecipe(@RequestBody Recipe recipe) {
         return new ResponseEntity<>(service.addRecipe(recipe), HttpStatus.OK);

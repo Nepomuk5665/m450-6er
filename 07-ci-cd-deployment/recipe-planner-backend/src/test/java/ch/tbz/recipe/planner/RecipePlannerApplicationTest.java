@@ -11,6 +11,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
@@ -51,5 +52,28 @@ class RecipePlannerApplicationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Rösti"))
                 .andExpect(jsonPath("$.ingredients[0].unit").value("KILOGRAMM"));
+    }
+
+    @Test
+    @DisplayName("Rezept bearbeiten: Name ändern, Zutat ersetzen")
+    void editRecipe() throws Exception {
+        String created = mockMvc.perform(post("/api/recipes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Pasta\",\"ingredients\":[{\"name\":\"Nudeln\",\"unit\":\"GRAMM\",\"amount\":500}]}"))
+                .andReturn().getResponse().getContentAsString();
+        String id = com.jayway.jsonpath.JsonPath.read(created, "$.id");
+
+        mockMvc.perform(put("/api/recipes/recipe/{id}", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Pasta al Pomodoro\",\"description\":\"Mit Sauce\","
+                                + "\"ingredients\":[{\"name\":\"Tomaten\",\"unit\":\"PIECE\",\"amount\":4}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id));
+
+        mockMvc.perform(get("/api/recipes/recipe/{id}", id))
+                .andExpect(jsonPath("$.name").value("Pasta al Pomodoro"))
+                .andExpect(jsonPath("$.description").value("Mit Sauce"))
+                .andExpect(jsonPath("$.ingredients", hasSize(1)))
+                .andExpect(jsonPath("$.ingredients[0].name").value("Tomaten"));
     }
 }
