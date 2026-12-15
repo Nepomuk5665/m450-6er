@@ -1,46 +1,34 @@
 import React from 'react';
-import PropTypes from 'prop-types';
 import './AddIngredient.css';
 import {Button, Col, Form, Row} from "react-bootstrap";
 
-const AddIngredient = ({ingredients, ingredient, updateIngredient, removeIngredient}) => {
+const UNITS = ['PIECE', 'GRAMM', 'KILOGRAMM', 'LITRE', 'DECILITRE']
+
+const AddIngredient = ({ingredient, updateIngredient, removeIngredient}) => {
+
+    const update = (event) => updateIngredient({...ingredient, [event.target.name]: event.target.value})
 
     return (
         <Row>
             <Col>
-                <Form.Group className="mb-1" controlId="formBasicName">
-                    <Form.Control placeholder="Name"/>
-                </Form.Group>
+                <Form.Control name="name" placeholder="Name" aria-label="Ingredient name"
+                              value={ingredient.name} onChange={update} required/>
             </Col>
             <Col>
-                <Form.Group className="mb-1" controlId="formBasicUnit">
-                    <Form.Select>
-                        <option>PIECE</option>
-                        <option>GRAMM</option>
-                        <option>KILOGRAMM</option>
-                        <option>LITRE</option>
-                        <option>DECILITRE</option>
-                    </Form.Select>
-                </Form.Group>
+                <Form.Select name="unit" aria-label="Unit" value={ingredient.unit} onChange={update}>
+                    {UNITS.map(unit => <option key={unit}>{unit}</option>)}
+                </Form.Select>
             </Col>
             <Col>
-                <Form.Group className="mb-1" controlId="quantity">
-                    <Form.Control placeholder="Quantity"/>
-                </Form.Group>
+                <Form.Control name="amount" type="number" min="1" placeholder="Quantity" aria-label="Quantity"
+                              value={ingredient.amount} onChange={update} required/>
             </Col>
             <Col xs={1}>
-                <Button
-                    onClick={e => removeIngredient(ingredient)}
-                    variant='outline-dark'
-                    className="mb-1"
-                >x</Button>
+                <Button onClick={() => removeIngredient(ingredient)} variant='outline-dark' className="mb-1"
+                        aria-label="Remove ingredient">x</Button>
             </Col>
         </Row>
     )
 }
-
-AddIngredient.propTypes = {};
-
-AddIngredient.defaultProps = {};
 
 export default AddIngredient;
