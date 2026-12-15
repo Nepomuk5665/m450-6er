@@ -1,15 +1,17 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import './AddRecipe.css';
 import {Form, Button, Col, Row, Alert} from 'react-bootstrap';
-import {useNavigate} from "react-router-dom";
+import {useNavigate, useParams} from "react-router-dom";
 
 import axios from "axios";
 import AddIngredient from "../AddIngredient/AddIngredient";
 
 const baseURL = "http://localhost:8080/api/recipes";
 
+// Formular zum Erstellen (/new-menues) und Bearbeiten (/edit/:id) eines Rezepts
 function AddRecipe() {
     const navigate = useNavigate()
+    const {id} = useParams()
     const [error, setError] = useState(null)
     const [formData, setFormData] = useState({
         name: '',
@@ -19,6 +21,23 @@ function AddRecipe() {
     })
     // listId: nur für React (key), wird nicht ans Backend geschickt
     const [listId, setListId] = useState(1)
+
+    useEffect(() => {
+        if (!id) return
+        axios.get(`${baseURL}/recipe/${id}`)
+            .then(({data}) => {
+                if (!data) return setError("Rezept nicht gefunden.")
+                const ingredients = (data.ingredients ?? []).map((ingredient, index) => ({...ingredient, listId: index + 1}))
+                setFormData({
+                    name: data.name ?? '',
+                    description: data.description ?? '',
+                    imageUrl: data.imageUrl ?? '',
+                    ingredients: ingredients
+                })
+                setListId(ingredients.length + 1)
+            })
+            .catch(() => setError("Das Rezept konnte nicht geladen werden."))
+    }, [id])
 
     const updateField = (event) => {
         setFormData({...formData, [event.target.name]: event.target.value})
@@ -48,9 +67,12 @@ function AddRecipe() {
             name: formData.name.trim(),
             description: formData.description.trim(),
             imageUrl: formData.imageUrl.trim(),
-            ingredients: formData.ingredients.map(({name, unit, amount}) => ({name: name.trim(), unit, amount: Number(amount)}))
+            // id und comment mitschicken, damit bestehende Zutaten beim Bearbeiten erhalten bleiben
+            ingredients: formData.ingredients.map(({id, name, comment, unit, amount}) =>
+                ({id, name: name.trim(), comment, unit, amount: Number(amount)}))
         }
-        axios.post(baseURL, recipe)
+        const request = id ? axios.put(`${baseURL}/recipe/${id}`, recipe) : axios.post(baseURL, recipe)
+        request
             .then(() => navigate("/"))
             .catch(() => setError("Das Rezept konnte nicht gespeichert werden."))
     }
@@ -65,7 +87,7 @@ function AddRecipe() {
     return (
         <div className="bg">
             <Form className="m-3" onSubmit={onSubmit}>
-                <h1 className="h3 bg-dark text-bg-primary mt-2">Add Recipe</h1>
+                <h1 className="h3 bg-dark text-bg-primary mt-2">{id ? "Edit Recipe" : "Add Recipe"}</h1>
                 {error && <Alert variant="danger">{error}</Alert>}
                 <Form.Group className="mb-1" controlId="formBasicName">
                     <Form.Label>Recipe Name:</Form.Label>
