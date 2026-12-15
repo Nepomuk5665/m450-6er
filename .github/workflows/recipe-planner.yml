@@ -101,6 +101,7 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     permissions:
+      actions: read   # deploy-pages muss das Artifact dieses Runs finden
       pages: write
       id-token: write
     environment:
